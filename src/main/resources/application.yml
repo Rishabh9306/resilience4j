@@ -1,0 +1,131 @@
+# Server Configuration
+server:
+  port: 8080
+
+# Spring Configuration
+spring:
+  application:
+    name: resilience4j-demo
+  cache:
+    caffeine:
+      spec: maximumSize=1000,expireAfterAccess=300s
+
+# Management/Actuator Configuration
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+  endpoint:
+    health:
+      show-details: always
+  health:
+    circuitbreakers:
+      enabled: true
+    ratelimiters:
+      enabled: true
+    bulkheads:
+      enabled: true
+    retries:
+      enabled: true
+    timelimiters:
+      enabled: true
+
+# Resilience4j Configuration
+resilience4j:
+  # Circuit Breaker Configuration
+  circuitbreaker:
+    instances:
+      externalService:
+        register-health-indicator: true
+        sliding-window-size: 10
+        sliding-window-type: COUNT_BASED
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+        record-exceptions:
+          - java.lang.RuntimeException
+          - java.util.concurrent.TimeoutException
+      paymentService:
+        register-health-indicator: true
+        sliding-window-size: 5
+        minimum-number-of-calls: 3
+        failure-rate-threshold: 60
+        wait-duration-in-open-state: 5s
+
+  # Retry Configuration
+  retry:
+    instances:
+      externalService:
+        max-attempts: 3
+        wait-duration: 1s
+        exponential-backoff-multiplier: 2
+        exponential-max-wait-duration: 10s
+        retry-exceptions:
+          - java.lang.RuntimeException
+          - java.util.concurrent.TimeoutException
+      paymentService:
+        max-attempts: 2
+        wait-duration: 500ms
+        retry-exceptions:
+          - java.lang.RuntimeException
+
+  # Rate Limiter Configuration
+  ratelimiter:
+    instances:
+      externalService:
+        register-health-indicator: true
+        limit-for-period: 10
+        limit-refresh-period: 1s
+        timeout-duration: 0s
+      paymentService:
+        limit-for-period: 5
+        limit-refresh-period: 1s
+        timeout-duration: 100ms
+
+  # Bulkhead Configuration
+  bulkhead:
+    instances:
+      externalService:
+        max-concurrent-calls: 5
+        max-wait-duration: 1s
+      paymentService:
+        max-concurrent-calls: 3
+        max-wait-duration: 500ms
+
+  # Thread Pool Bulkhead Configuration
+  thread-pool-bulkhead:
+    instances:
+      externalService:
+        max-thread-pool-size: 4
+        core-thread-pool-size: 2
+        queue-capacity: 20
+        keep-alive-duration: 20ms
+
+  # Time Limiter Configuration
+  timelimiter:
+    instances:
+      externalService:
+        timeout-duration: 3s
+        cancel-running-future: true
+      paymentService:
+        timeout-duration: 1s
+        cancel-running-future: true
+
+# Logging Configuration
+logging:
+  level:
+    io.github.resilience4j: DEBUG
+    com.example.resilience4j: DEBUG
+  pattern:
+    console: "%d{HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+
+# External Service Simulator Configuration
+external-service:
+  base-url: http://localhost:8080
+  failure-rate: 0.3  # 30% failure rate for simulation
+  delay-range:
+    min: 100
+    max: 2000
